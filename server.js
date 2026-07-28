@@ -159,20 +159,6 @@ async function extractSingleFile(fileId, sourceUrl, ctx) {
   });
 }
 
-function formatResults(results) {
-  const lines = [];
-  let currentLabel = Symbol('init');
-  for (const r of results) {
-    if (r.folderLabel !== currentLabel) {
-      if (lines.length) lines.push('');
-      if (r.folderLabel) lines.push(`=== ${r.folderLabel} ===`, '');
-      currentLabel = r.folderLabel;
-    }
-    lines.push(r.name, r.downloadLink, '');
-  }
-  return lines.join('\n').trim() + '\n';
-}
-
 const extractLimiter = rateLimit({
   windowMs: 60 * 1000,
   max: 12,
@@ -213,7 +199,7 @@ app.post('/api/extract', extractLimiter, async (req, res) => {
 
   res.json({
     count: ctx.results.length,
-    text: formatResults(ctx.results),
+    results: ctx.results,
     errors: ctx.errors,
     truncated: ctx.fileCount >= MAX_FILES,
   });

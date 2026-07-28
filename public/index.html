@@ -172,6 +172,20 @@
         <button class="secondary" id="downloadBtn">Download .txt</button>
       </div>
     </div>
+    <div class="row" style="margin-top:0; margin-bottom:0.9rem; justify-content:flex-start; gap:1.25rem">
+      <label class="checkbox" style="margin-bottom:0">
+        <input type="checkbox" id="optFolderNames" />
+        Folder name headers
+      </label>
+      <label class="checkbox" style="margin-bottom:0">
+        <input type="checkbox" id="optFileNames" />
+        File names
+      </label>
+      <label class="checkbox" style="margin-bottom:0">
+        <input type="checkbox" id="optBlankLines" />
+        Blank line between entries
+      </label>
+    </div>
     <textarea id="resultsBox" readonly style="min-height:260px"></textarea>
   </div>
 
@@ -192,8 +206,38 @@
   const resultsBox = document.getElementById('resultsBox');
   const copyBtn = document.getElementById('copyBtn');
   const downloadBtn = document.getElementById('downloadBtn');
+  const optFolderNames = document.getElementById('optFolderNames');
+  const optFileNames = document.getElementById('optFileNames');
+  const optBlankLines = document.getElementById('optBlankLines');
 
-  let lastText = '';
+  let lastResults = [];
+
+  function formatResults(results, opts) {
+    const lines = [];
+    let currentLabel = Symbol('init');
+    for (const r of results) {
+      if (opts.folderNames && r.folderLabel !== currentLabel) {
+        if (lines.length) lines.push('');
+        if (r.folderLabel) lines.push(`=== ${r.folderLabel} ===`, '');
+        currentLabel = r.folderLabel;
+      }
+      if (opts.fileNames) lines.push(r.name);
+      lines.push(r.downloadLink);
+      if (opts.blankLines) lines.push('');
+    }
+    return lines.join('\n').trim() + '\n';
+  }
+
+  function render() {
+    const opts = {
+      folderNames: optFolderNames.checked,
+      fileNames: optFileNames.checked,
+      blankLines: optBlankLines.checked,
+    };
+    resultsBox.value = formatResults(lastResults, opts);
+  }
+
+  [optFolderNames, optFileNames, optBlankLines].forEach((el) => el.addEventListener('change', render));
 
   extractBtn.addEventListener('click', async () => {
     const urls = urlsEl.value.split('\n').map((l) => l.trim()).filter(Boolean);
@@ -224,10 +268,10 @@
       if (data.errors && data.errors.length) {
         errorsEl.textContent = data.errors.join('\n');
       }
-      lastText = data.text || '';
+      lastResults = data.results || [];
       if (data.count > 0) {
         resultCount.textContent = `${data.count} file${data.count === 1 ? '' : 's'} found`;
-        resultsBox.value = lastText;
+        render();
         resultsPanel.style.display = 'block';
       }
     } catch (err) {
@@ -239,13 +283,13 @@
   });
 
   copyBtn.addEventListener('click', async () => {
-    await navigator.clipboard.writeText(lastText);
+    await navigator.clipboard.writeText(resultsBox.value);
     copyBtn.textContent = 'Copied!';
     setTimeout(() => (copyBtn.textContent = 'Copy'), 1200);
   });
 
   downloadBtn.addEventListener('click', () => {
-    const blob = new Blob([lastText], { type: 'text/plain' });
+    const blob = new Blob([resultsBox.value], { type: 'text/plain' });
     const a = document.createElement('a');
     a.href = URL.createObjectURL(blob);
     a.download = 'od-links.txt';
