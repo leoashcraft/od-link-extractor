@@ -1,0 +1,132 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Privacy — od.lk Link Extractor</title>
+<style>
+  :root {
+    color-scheme: light dark;
+    --bg: #0f1115;
+    --panel: #171a21;
+    --border: #2a2f3a;
+    --text: #e7e9ee;
+    --muted: #9aa3b2;
+    --accent: #6ea8fe;
+  }
+  @media (prefers-color-scheme: light) {
+    :root {
+      --bg: #f5f6f8;
+      --panel: #ffffff;
+      --border: #dfe3ea;
+      --text: #1a1d23;
+      --muted: #5b6472;
+      --accent: #2563eb;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    display: flex;
+    justify-content: center;
+    padding: 2.5rem 1rem;
+  }
+  main {
+    width: 100%;
+    max-width: 680px;
+    line-height: 1.6;
+    font-size: 0.95rem;
+  }
+  h1 {
+    font-size: 1.3rem;
+    margin-bottom: 0.25rem;
+  }
+  h2 {
+    font-size: 1rem;
+    margin-top: 2rem;
+    margin-bottom: 0.5rem;
+  }
+  .back {
+    display: inline-block;
+    margin-bottom: 1.5rem;
+    color: var(--accent);
+    font-size: 0.9rem;
+  }
+  code {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 4px;
+    padding: 0.1rem 0.35rem;
+    font-size: 0.88em;
+  }
+  .panel {
+    background: var(--panel);
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    padding: 1rem 1.25rem;
+    margin: 1rem 0;
+  }
+  a { color: var(--accent); }
+</style>
+</head>
+<body>
+<main>
+  <a class="back" href="/">← Back to the extractor</a>
+  <h1>Privacy: what goes through this server, and why</h1>
+  <p>
+    This tool handles two kinds of <code>od.lk</code> links differently, and the split is
+    driven entirely by what browsers allow — not by a choice to route more data through
+    this server than necessary.
+  </p>
+
+  <h2>Single-file links (<code>/f/…</code>) — resolved entirely in your browser</h2>
+  <p>
+    Reading one of these pages is a plain <code>GET</code> request with no special headers,
+    and od.lk serves it with <code>Access-Control-Allow-Origin: *</code>. That combination
+    means your browser is allowed to read the response directly. So for <code>/f/…</code>
+    links, your browser talks straight to <code>od.lk</code> — this server never sees the
+    link, the file name, or the resulting download URL.
+  </p>
+
+  <h2>Folder links (<code>/fl/…</code>) — proxied through this server</h2>
+  <p>
+    Listing a folder's contents requires <code>od.lk</code>'s internal AJAX endpoint, which
+    only responds if the request carries a custom <code>X-Ajax-CSRF-Token</code> header.
+    Any custom header on a cross-origin request forces the browser to first ask permission
+    (a CORS "preflight" check). We tested this directly: <code>od.lk</code>'s server doesn't
+    answer that preflight correctly — it just redirects instead of confirming the header is
+    allowed — so browsers refuse to send the real request, from this site or any other.
+  </p>
+  <div class="panel">
+    There is no client-side workaround for this. It's a property of how <code>od.lk</code>
+    implemented (or didn't implement) CORS on that specific endpoint, not a limitation this
+    tool chose. The only way to list a folder's contents from a web page is to have some
+    server make that request on your behalf — which is what this backend does, and only
+    for folder links.
+  </div>
+
+  <h2>What the server does and doesn't keep</h2>
+  <p>
+    For folder links, the server fetches the folder listing from <code>od.lk</code> and
+    returns it to your browser in the same request. It does not write the links you paste,
+    or the results, to any log or database — there's no logging middleware recording
+    request bodies. The only server-side state is an in-memory rate-limit counter keyed to
+    your IP address, which resets automatically and is never persisted to disk.
+  </p>
+  <p>
+    The hosting platform (Railway) may record baseline HTTP metadata for requests —
+    method, path, status code, timing, and source IP — but not request body content, so the
+    specific links or file names you're extracting aren't captured there either.
+  </p>
+
+  <h2>If you want zero server involvement</h2>
+  <p>
+    Only use single-file (<code>/f/…</code>) links. Folder links inherently require a
+    request made on your behalf, for the CORS reason above.
+  </p>
+</main>
+</body>
+</html>

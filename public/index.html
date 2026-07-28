@@ -140,6 +140,9 @@
     margin-top: 1.5rem;
     line-height: 1.5;
   }
+  footer a {
+    color: var(--accent);
+  }
 </style>
 </head>
 <body>
@@ -191,7 +194,8 @@
 
   <footer>
     Only works with public od.lk share links. Password-protected or private shares can't be extracted.<br />
-    Requests are rate-limited to keep this fair for everyone.
+    Requests are rate-limited to keep this fair for everyone.<br />
+    <a href="/privacy.html">Privacy — what goes through this server, and why</a>
   </footer>
 </main>
 
@@ -239,47 +243,102 @@
 
   [optFolderNames, optFileNames, optBlankLines].forEach((el) => el.addEventListener('change', render));
 
+  // Mirrors the server's parser. Single-file links are resolved entirely below, without
+  // ever calling our backend — see /privacy.html for why folder links can't do the same.
+  function parseOdLkUrl(raw) {
+    let u;
+    try {
+      u = new URL(raw.trim());
+    } catch {
+      return null;
+    }
+    if (u.hostname !== 'od.lk') return null;
+    let m = u.pathname.match(/^\/fl\/([A-Za-z0-9_-]+)\/?$/);
+    if (m) return { type: 'folder', id: m[1], sourceUrl: raw.trim() };
+    m = u.pathname.match(/^\/f\/([A-Za-z0-9_-]+)\/?$/);
+    if (m) return { type: 'file', id: m[1], sourceUrl: raw.trim() };
+    return null;
+  }
+
+  // Single file share pages are plain GETs with Access-Control-Allow-Origin: *,
+  // so the browser can read them directly — no proxy needed.
+  async function extractFileClientSide(fileId, sourceUrl) {
+    const pageUrl = `https://od.lk/f/${fileId}`;
+    const res = await fetch(pageUrl);
+    if (!res.ok) throw new Error(`Failed to load ${pageUrl} (${res.status})`);
+    const html = await res.text();
+    const titleMatch = html.match(/<title>([\s\S]*?)<\/title>/);
+    if (!titleMatch) throw new Error('Could not find file name on page');
+    const name = titleMatch[1].trim().replace(/\s*-\s*OpenDrive\s*$/, '');
+    if (!new RegExp(`href="/download/${fileId}"`).test(html)) {
+      throw new Error('File is not publicly downloadable (may be private or removed)');
+    }
+    return { folderLabel: null, name, downloadLink: `https://od.lk/download/${fileId}`, sourceUrl };
+  }
+
   extractBtn.addEventListener('click', async () => {
-    const urls = urlsEl.value.split('\n').map((l) => l.trim()).filter(Boolean);
+    const rawUrls = urlsEl.value.split('\n').map((l) => l.trim()).filter(Boolean);
     errorsEl.textContent = '';
     resultsPanel.style.display = 'none';
-    if (!urls.length) {
+    if (!rawUrls.length) {
       statusEl.textContent = 'Paste at least one od.lk link first.';
       return;
     }
     extractBtn.disabled = true;
     statusEl.textContent = 'Extracting… this can take a moment for large or nested folders.';
 
-    try {
-      const res = await fetch('/api/extract', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ urls, recursive: recursiveEl.checked }),
-      });
-      const data = await res.json();
-      if (!res.ok) {
-        statusEl.textContent = '';
-        errorsEl.textContent = data.error || 'Request failed.';
-        return;
+    const errors = [];
+    const entries = rawUrls.map((raw, idx) => ({ raw, idx, parsed: parseOdLkUrl(raw) }));
+    entries.filter((e) => !e.parsed).forEach((e) => errors.push(`Not a valid od.lk /fl/ or /f/ link: ${e.raw}`));
+
+    const fileEntries = entries.filter((e) => e.parsed && e.parsed.type === 'file');
+    const folderEntries = entries.filter((e) => e.parsed && e.parsed.type === 'folder');
+
+    const fileResultsPromise = Promise.all(
+      fileEntries.map(async (e) => {
+        try {
+          const r = await extractFileClientSide(e.parsed.id, e.parsed.sourceUrl);
+          return { ...r, order: e.idx };
+        } catch (err) {
+          errors.push(`${e.raw}: ${err.message}`);
+          return null;
+        }
+      })
+    );
+
+    let folderResults = [];
+    if (folderEntries.length) {
+      try {
+        const res = await fetch('/api/extract', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ urls: folderEntries.map((e) => e.raw), recursive: recursiveEl.checked }),
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          errors.push(data.error || 'Folder extraction request failed.');
+        } else {
+          if (data.truncated) statusEl.textContent = 'Stopped early after hitting the per-request file limit.';
+          if (data.errors && data.errors.length) errors.push(...data.errors);
+          const orderBySource = new Map(folderEntries.map((e) => [e.raw, e.idx]));
+          folderResults = (data.results || []).map((r) => ({ ...r, order: orderBySource.get(r.sourceUrl) ?? 0 }));
+        }
+      } catch (err) {
+        errors.push('Folder extraction network error: ' + err.message);
       }
-      statusEl.textContent = data.truncated
-        ? `Stopped early after hitting the per-request file limit.`
-        : '';
-      if (data.errors && data.errors.length) {
-        errorsEl.textContent = data.errors.join('\n');
-      }
-      lastResults = data.results || [];
-      if (data.count > 0) {
-        resultCount.textContent = `${data.count} file${data.count === 1 ? '' : 's'} found`;
-        render();
-        resultsPanel.style.display = 'block';
-      }
-    } catch (err) {
-      statusEl.textContent = '';
-      errorsEl.textContent = 'Network error: ' + err.message;
-    } finally {
-      extractBtn.disabled = false;
     }
+
+    const fileResults = (await fileResultsPromise).filter(Boolean);
+    const combined = [...fileResults, ...folderResults].sort((a, b) => a.order - b.order);
+
+    lastResults = combined;
+    errorsEl.textContent = errors.join('\n');
+    if (combined.length > 0) {
+      resultCount.textContent = `${combined.length} file${combined.length === 1 ? '' : 's'} found`;
+      render();
+      resultsPanel.style.display = 'block';
+    }
+    extractBtn.disabled = false;
   });
 
   copyBtn.addEventListener('click', async () => {
