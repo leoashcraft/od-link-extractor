@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1" />
-<title>Privacy — od.lk Link Extractor</title>
+<title>Privacy Policy — od.lk Link Extractor</title>
 <style>
   :root {
     color-scheme: light dark;
@@ -70,16 +70,30 @@
     margin: 1rem 0;
   }
   a { color: var(--accent); }
+  .meta {
+    color: var(--muted);
+    font-size: 0.85rem;
+    margin-top: 0;
+  }
 </style>
 </head>
 <body>
 <main>
   <a class="back" href="/">← Back to the extractor</a>
-  <h1>Privacy: what goes through this server, and why</h1>
+  <h1>Privacy Policy</h1>
+  <p class="meta">Last updated: July 28, 2026</p>
   <p>
-    This tool handles two kinds of <code>od.lk</code> links differently, and the split is
-    driven entirely by what browsers allow — not by a choice to route more data through
-    this server than necessary.
+    This page explains what data the od.lk Link Extractor touches, what it keeps, and why.
+    It handles two kinds of <code>od.lk</code> links differently, and that split is driven
+    entirely by what browsers allow — not by a choice to route more data through this
+    server than necessary.
+  </p>
+
+  <h2>No accounts, no cookies, no tracking</h2>
+  <p>
+    This tool doesn't require sign-up or login, doesn't set cookies, and doesn't run any
+    analytics or third-party tracking scripts. There is nothing here identifying you beyond
+    the IP address your browser naturally sends with any web request.
   </p>
 
   <h2>Single-file links (<code>/f/…</code>) — resolved entirely in your browser</h2>
@@ -108,6 +122,28 @@
     for folder links.
   </div>
 
+  <h2>What OpenDrive itself can see</h2>
+  <p>
+    To list a folder's contents, our server calls the same internal, undocumented AJAX
+    endpoint <code>od.lk</code>'s own website uses to render that listing in a browser —
+    not OpenDrive's official, published API. That has a real privacy consequence worth
+    stating plainly:
+  </p>
+  <p>
+    For single-file links, your browser talks to <code>od.lk</code> directly, so
+    <code>od.lk</code> sees your IP address for that request, exactly as it would if you'd
+    opened the link yourself. For folder links, our server makes the request on your
+    behalf, so <code>od.lk</code> sees our server's IP rather than yours for that specific
+    lookup — but OpenDrive's own servers can still log which folder was accessed, when, and
+    how often, the same as they would for any visitor to that page.
+  </p>
+  <p>
+    Because this relies on an internal endpoint rather than a published API, we have no
+    visibility into, and no control over, whatever logging or monitoring OpenDrive performs
+    on their end. If OpenDrive's own data handling matters to you, see their
+    <a href="https://www.opendrive.com/privacy-policy" target="_blank" rel="noopener">Privacy Policy</a>.
+  </p>
+
   <h2>What the server does and doesn't keep</h2>
   <p>
     For folder links, the server fetches the folder listing from <code>od.lk</code> and
@@ -126,6 +162,33 @@
   <p>
     Only use single-file (<code>/f/…</code>) links. Folder links inherently require a
     request made on your behalf, for the CORS reason above.
+  </p>
+
+  <h2>Disclaimer</h2>
+  <p>
+    This tool only reads publicly shared metadata from <code>od.lk</code> — it does not
+    host, store, view, or control any of the files those links point to. What you choose to
+    download using the links this tool returns is entirely your responsibility; we are not
+    responsible for the content, legality, or safety of any file on <code>od.lk</code> or
+    OpenDrive, and we do not vet, endorse, or moderate it in any way.
+  </p>
+
+  <h2>Changes to this policy</h2>
+  <p>
+    This policy, and the tool's underlying behavior, may change at any time without prior
+    notice — for example if <code>od.lk</code> changes how its site works. Check the
+    "Last updated" date above to see when this page last changed.
+  </p>
+
+  <h2>Contact</h2>
+  <p>
+    This is an independently run, unaffiliated tool — it has no connection to OpenDrive or
+    od.lk. Questions about this policy can be raised as an issue on the
+    <a href="https://github.com/leoashcraft/od-link-extractor" target="_blank" rel="noopener">GitHub repository</a>.
+  </p>
+
+  <p>
+    See also the <a href="/terms.html">Terms of Service</a>.
   </p>
 </main>
 </body>
