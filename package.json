@@ -1,0 +1,16 @@
+{
+  "name": "od-link-extractor",
+  "version": "1.0.0",
+  "description": "Extract direct download links from od.lk (OpenDrive) shared folders and files",
+  "main": "server.js",
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "start": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.19.2",
+    "express-rate-limit": "^7.4.0"
+  }
+}
